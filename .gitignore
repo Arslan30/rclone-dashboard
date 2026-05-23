@@ -1,0 +1,7 @@
+node_modules/
+.env
+watchdog.log
+.DS_Store
+npm-debug.log
+.vscode/
+*.log
