@@ -83,3 +83,29 @@ If exposing the dashboard on a LAN or public network, run behind a reverse proxy
 ## Notes
 
 This repository is a small utility and assumes a Windows environment for mount commands and paths. Adjust `server.js` commands (tasklist, mountvol, drive letter) if you run on a different OS.
+
+## One-click startup (Windows)
+
+Two helper scripts are included for easy startup on Windows:
+
+- `start-dashboard.bat` — one-click batch file. Double-click to start with defaults (port 3002). You can pass optional arguments:
+	- `%1` port (e.g., `3002`)
+	- `%2` watchdog (`1` to enable)
+	- `%3` auth username
+	- `%4` auth password
+
+	Example:
+
+	```powershell
+	start-dashboard.bat 3002 1 admin s3cret
+	```
+
+- `start-dashboard.ps1` — PowerShell starter with named parameters. From PowerShell:
+
+	```powershell
+	.\start-dashboard.ps1 -Port 3002 -Watchdog -AuthUser admin -AuthPass s3cret -Background
+	```
+
+Notes:
+- The batch file calls the PowerShell script with `-ExecutionPolicy Bypass` for convenience; on some systems you may need to adjust execution policy or run PowerShell as Administrator.
+- The `-Background` option opens a new terminal window running `npm start` so logs remain visible.
