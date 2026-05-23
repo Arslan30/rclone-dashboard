@@ -1,0 +1,85 @@
+# Rclone Dashboard
+
+A small Node.js dashboard for monitoring an rclone mount and performing basic recovery actions.
+
+## Features
+
+- Status, stats and cache displayed as HTML tables
+- Green/red online indicators for rclone API, process, and mount
+- Tabs for Movies / Shows
+- Searchable logs view
+- Watchdog auto-remount + sleep/wake auto-recovery
+- File browser (browse remotes/folders)
+- WebSocket live updates (bandwidth)
+- Bandwidth chart (Chart.js)
+- Optional Basic Auth for LAN exposure
+
+## Quick start
+
+Requirements: Node.js (16+), npm
+
+Install and run:
+
+PowerShell
+
+```powershell
+npm install
+$env:PORT=3002; npm start
+```
+
+Linux/macOS
+
+```bash
+npm install
+PORT=3002 npm start
+```
+
+Enable watchdog on startup:
+
+PowerShell
+
+```powershell
+$env:WATCHDOG_ENABLED=1; $env:PORT=3002; npm start
+```
+
+Enable basic auth (optional):
+
+```powershell
+$env:AUTH_USER='admin'; $env:AUTH_PASS='s3cret'; $env:PORT=3002; npm start
+```
+
+## Important env variables
+
+- `PORT`: HTTP port to bind (default: `3000`)
+- `AUTH_USER` / `AUTH_PASS`: When both are set, the server enables Basic Auth for the UI and API
+- `WATCHDOG_ENABLED`: Set to `1` to enable the watchdog on startup
+- `WATCHDOG_INTERVAL_MS`: Watchdog polling interval in milliseconds (default: `30000`)
+- `WATCHDOG_MIN_RESTART_INTERVAL_MS`: Minimum ms between automatic restarts (default: `120000`)
+
+## Files / settings you may want to edit
+
+- `server.js`: the dashboard's rclone API endpoint is currently hard-coded as `RC_URL = "http://127.0.0.1:5572"` and `LOG_FILE` points to a Windows path. Update these values for your environment.
+
+## API endpoints
+
+- `GET /api/health` — basic health (rc, process, mount, version)
+- `GET /api/stats` — rclone stats
+- `GET /api/cache` — vfs/cache stats
+- `GET /api/latest?remote=movies` — list latest files
+- `GET /api/logs` — tail logs
+- `POST /api/restart` — trigger manual restart
+- `GET /api/watchdog` — watchdog status
+- `POST /api/watchdog/enable` — enable watchdog
+- `POST /api/watchdog/disable` — disable watchdog
+- `GET /api/bandwidth` — bandwidth history samples
+- `GET /api/browse?remote=movies&path=sub/dir` — browse remote paths
+
+WebSocket: connect to `ws://<host>:<port>` to receive live `bandwidth` messages.
+
+## Security
+
+If exposing the dashboard on a LAN or public network, run behind a reverse proxy with TLS and strong authentication. The built-in Basic Auth is minimal.
+
+## Notes
+
+This repository is a small utility and assumes a Windows environment for mount commands and paths. Adjust `server.js` commands (tasklist, mountvol, drive letter) if you run on a different OS.

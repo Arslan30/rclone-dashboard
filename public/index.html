@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Rclone Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+</head>
+<body>
+
+<h1>Rclone Dashboard</h1>
+
+<div class="card">
+  <h2>Status</h2>
+  <div id="health"></div>
+</div>
+
+<div class="card">
+  <h2>Stats</h2>
+  <div id="stats"></div>
+</div>
+
+<div class="card">
+  <h2>Cache</h2>
+  <div id="cache"></div>
+</div>
+
+<div class="card">
+  <h2>Latest Files</h2>
+  <div class="tabs">
+    <button id="tab-movies" class="tab active">Movies</button>
+    <button id="tab-shows" class="tab">Shows</button>
+  </div>
+  <div id="latest"></div>
+</div>
+
+<div class="card">
+  <h2>File Browser</h2>
+  <div class="browser-controls">
+    <select id="browserRemote">
+      <option value="movies">Movies</option>
+      <option value="shows">Shows</option>
+    </select>
+    <button id="browserUp">Up</button>
+    <span id="browserPath">/</span>
+  </div>
+  <div id="browser"></div>
+</div>
+
+<div class="card">
+  <h2>Bandwidth</h2>
+  <canvas id="bandwidthChart" height="100"></canvas>
+</div>
+
+<div class="card">
+  <h2>Logs</h2>
+  <input id="logSearch" placeholder="Search logs..." />
+  <div id="logs" class="logs"></div>
+</div>
+
+<div class="card">
+  <button onclick="restart()">Restart Rclone</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>

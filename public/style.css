@@ -1,0 +1,59 @@
+body {
+  background: #111;
+  color: #eee;
+  font-family: Arial;
+  margin: 20px;
+}
+
+.card {
+  background: #1e1e1e;
+  padding: 15px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+}
+
+button {
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* tables and small UI */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table td, table th {
+  border: 1px solid #333;
+  padding: 6px 8px;
+}
+
+.tabs { margin-bottom: 8px; }
+.tab {
+  padding: 6px 12px;
+  margin-right: 6px;
+  cursor: pointer;
+  border-radius: 4px;
+  background: #222;
+  color: #eee;
+  border: none;
+}
+.tab.active { background: #007acc; }
+
+.status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.status-dot.green { background: #2ecc71; box-shadow: 0 0 6px rgba(46,204,113,0.3); }
+.status-dot.red { background: #e74c3c; box-shadow: 0 0 6px rgba(231,76,60,0.3); }
+
+#logSearch { width: 100%; padding: 8px; margin-bottom: 8px; background: #111; color: #eee; border: 1px solid #333; border-radius: 4px; }
+.logs pre { white-space: pre-wrap; word-break: break-word; }
+
+.browser-controls { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+.browser-controls select, .browser-controls button { padding:6px 8px; background:#111; color:#eee; border:1px solid #333; border-radius:4px; }
+.browser-controls #browserPath { font-family:monospace; color:#bbb; }
+.clickable { cursor: pointer; color:#9bd; }
+.clickable:hover { text-decoration:underline; }
