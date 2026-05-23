@@ -11,7 +11,6 @@ A small Node.js dashboard for monitoring an rclone mount and performing basic re
 - Watchdog auto-remount + sleep/wake auto-recovery
 - File browser (browse remotes/folders)
 - WebSocket live updates (bandwidth)
-- Bandwidth chart (Chart.js)
 - Optional Basic Auth for LAN exposure
 
 ## Quick start
@@ -23,15 +22,28 @@ Install and run:
 PowerShell
 
 ```powershell
-npm install
 $env:PORT=3002; npm start
 ```
 
 Linux/macOS
 
 ```bash
-npm install
-PORT=3002 npm start
+
+## Theme
+
+The dashboard includes a small theme selector in the header (Dark, Light, Dim, High Contrast). Use the dropdown to switch themes immediately — your preference is saved in your browser's `localStorage` under the key `rclone_theme` and will persist across reloads.
+
+If you prefer to force a default theme for all users, you can modify `public/style.css` to change the `:root` variables or change the initial theme application in `public/app.js`.
+
+## Troubleshooting
+
+- If the UI fails to start due to a port conflict, pick a free port and start the server with the `PORT` environment variable:
+
+```powershell
+$env:PORT=3002; npm start
+```
+
+- If the dashboard cannot reach your rclone RC server, verify `RC_URL` in `server.js` and that rclone is running with `--rc` enabled (default `127.0.0.1:5572`).
 ```
 
 Enable watchdog on startup:

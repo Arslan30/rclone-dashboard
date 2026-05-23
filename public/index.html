@@ -1,69 +1,177 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Rclone Dashboard</title>
-  <link rel="stylesheet" href="style.css">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rclone Dashboard</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="site-header">
+    <div class="title">Rclone Dashboard</div>
+    <div class="header-controls">
+      <button id="kpiConfig" class="btn small">KPIs</button>
+      <select id="themeSelect" class="theme-select" aria-label="Theme">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+        <option value="dim">Dim</option>
+        <option value="high-contrast">High Contrast</option>
+      </select>
+      <button id="pauseRefresh" class="btn small">Pause</button>
+      <button onclick="restart()" class="btn primary">Restart Rclone</button>
+    </div>
+  </header>
 
-<h1>Rclone Dashboard</h1>
+  <main class="container">
+    <!-- KPI Cards -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card" id="kpi-rclone">
+        <div class="kpi-title"><span class="kpi-icon">🧭</span> Rclone</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Process status</div>
+      </div>
+      <div class="kpi-card" id="kpi-api">
+        <div class="kpi-title"><span class="kpi-icon">🔗</span> API</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">RC endpoint</div>
+      </div>
+      <div class="kpi-card" id="kpi-mount">
+        <div class="kpi-title"><span class="kpi-icon">📂</span> Mount</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Mount active</div>
+      </div>
+      <div class="kpi-card" id="kpi-transfers">
+        <div class="kpi-title"><span class="kpi-icon">🔁</span> Transfers</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Active / queued</div>
+      </div>
+      <div class="kpi-card" id="kpi-cache">
+        <div class="kpi-title"><span class="kpi-icon">🗄️</span> Cache Used</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">VFS cache</div>
+      </div>
+      <div class="kpi-card" id="kpi-errors">
+        <div class="kpi-title"><span class="kpi-icon">❗</span> Errors</div>
+        <div class="kpi-value">0</div>
+        <div class="kpi-meta">Recent</div>
+      </div>
+      <div class="kpi-card" id="kpi-transferred">
+        <div class="kpi-title"><span class="kpi-icon">⬆️</span> Transferred Today</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Since midnight</div>
+      </div>
+      <div class="kpi-card" id="kpi-runtime">
+        <div class="kpi-title"><span class="kpi-icon">⏱️</span> Runtime</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Uptime</div>
+      </div>
+      <div class="kpi-card" id="kpi-retries">
+        <div class="kpi-title"><span class="kpi-icon">🔄</span> Retries</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Recent retries</div>
+      </div>
+      <div class="kpi-card" id="kpi-filescached">
+        <div class="kpi-title"><span class="kpi-icon">📦</span> Files Cached</div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-meta">Cached entries</div>
+      </div>
+    </section>
 
-<div class="card">
-  <h2>Status</h2>
-  <div id="health"></div>
-</div>
+    <section class="main-grid">
+      <div class="left-col">
+        <div class="card feed-card">
+          <div class="card-header">
+            <h3>Activity Feed</h3>
+            <div class="card-actions">
+              <select id="feedLevelFilter"><option value="all">All</option><option value="ERROR">Errors</option><option value="NOTICE">Notice</option><option value="INFO">Info</option></select>
+              <input id="feedSearch" placeholder="Search activity" />
+            </div>
+          </div>
+          <div id="activityFeed" class="activity-feed"></div>
+        </div>
 
-<div class="card">
-  <h2>Stats</h2>
-  <div id="stats"></div>
-</div>
+        <div class="card browser-card">
+          <div class="card-header">
+            <h3>File Browser</h3>
+            <div class="card-actions">
+              <select id="browserRemote"><option value="movies">Movies</option><option value="shows">Shows</option></select>
+              <button id="browserUp" class="btn small">Up</button>
+            </div>
+          </div>
+          <div class="breadcrumbs" id="browserBreadcrumbs">/</div>
+          <div id="browserList" class="browser-list"></div>
+        </div>
 
-<div class="card">
-  <h2>Cache</h2>
-  <div id="cache"></div>
-</div>
+        <div class="card latest-card">
+          <div class="card-header"><h3>Latest Files</h3>
+            <div class="card-actions tabs">
+              <button id="tab-movies" class="tab active">Movies</button>
+              <button id="tab-shows" class="tab">Shows</button>
+            </div>
+          </div>
+          <div id="latest" class="latest-list"></div>
+        </div>
+      </div>
 
-<div class="card">
-  <h2>Latest Files</h2>
-  <div class="tabs">
-    <button id="tab-movies" class="tab active">Movies</button>
-    <button id="tab-shows" class="tab">Shows</button>
+      <aside class="right-col">
+        <div class="card chart-card">
+          <h3>Bandwidth</h3>
+          <canvas id="bandwidthChart" height="120"></canvas>
+        </div>
+
+        <div class="card chart-card">
+          <h3>Cache Usage</h3>
+          <canvas id="logCacheChart" height="100"></canvas>
+        </div>
+
+        <div class="card chart-card">
+          <h3>Error Trends</h3>
+          <canvas id="logErrorChart" height="180"></canvas>
+        </div>
+
+        <div class="card diag-card">
+          <div class="card-header"><h3>Advanced Diagnostics</h3>
+            <div class="card-actions"><button id="toggleDiagnostics" class="btn small">Show</button></div>
+          </div>
+          <div id="diagnostics" class="diagnostics collapsed">
+            <div class="diag-section">
+              <h4>Structured Logs</h4>
+              <div id="logsStructured" class="logs"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <!-- KPI settings panel -->
+  <div id="kpiSettings" class="kpi-settings hidden">
+    <h4>KPI Settings</h4>
+    <label><input type="checkbox" data-kpi="kpi-rclone" checked> Rclone</label>
+    <label><input type="checkbox" data-kpi="kpi-api" checked> API</label>
+    <label><input type="checkbox" data-kpi="kpi-mount" checked> Mount</label>
+    <label><input type="checkbox" data-kpi="kpi-transfers" checked> Transfers</label>
+    <label><input type="checkbox" data-kpi="kpi-cache" checked> Cache</label>
+    <label><input type="checkbox" data-kpi="kpi-errors" checked> Errors</label>
+    <label><input type="checkbox" data-kpi="kpi-transferred" checked> Transferred Today</label>
+    <label><input type="checkbox" data-kpi="kpi-runtime" checked> Runtime</label>
+    <label><input type="checkbox" data-kpi="kpi-retries" checked> Retries</label>
+    <label><input type="checkbox" data-kpi="kpi-filescached" checked> Files Cached</label>
+    <div style="margin-top:8px;"><button id="kpiClose" class="btn small">Close</button></div>
   </div>
-  <div id="latest"></div>
-</div>
 
-<div class="card">
-  <h2>File Browser</h2>
-  <div class="browser-controls">
-    <select id="browserRemote">
-      <option value="movies">Movies</option>
-      <option value="shows">Shows</option>
-    </select>
-    <button id="browserUp">Up</button>
-    <span id="browserPath">/</span>
+  <!-- Activity detail modal -->
+  <div id="activityModal" class="modal">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <button class="close">×</button>
+      <pre id="activityDetailPre"></pre>
+    </div>
   </div>
-  <div id="browser"></div>
-</div>
 
-<div class="card">
-  <h2>Bandwidth</h2>
-  <canvas id="bandwidthChart" height="100"></canvas>
-</div>
-
-<div class="card">
-  <h2>Logs</h2>
-  <input id="logSearch" placeholder="Search logs..." />
-  <div id="logs" class="logs"></div>
-</div>
-
-<div class="card">
-  <button onclick="restart()">Restart Rclone</button>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="app.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

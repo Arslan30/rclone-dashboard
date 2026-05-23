@@ -26,6 +26,137 @@ let lastStatsKey = null;
 const BANDWIDTH_MAX_SAMPLES = 120;
 const bandwidthHistory = [];
 
+// log parsing + streaming
+const LOG_POLL_INTERVAL_MS = parseInt(process.env.LOG_POLL_INTERVAL_MS) || 5000;
+let lastLogLineCount = 0;
+const parsedLogs = [];
+const MAX_PARSED_LOGS = 2000;
+const cacheSizeHistoryFromLogs = []; // {time, sizeBytes}
+const CACHE_HISTORY_MAX = 500;
+
+function parseSizeToBytes(numStr, unit) {
+  if (!numStr) return 0;
+  const n = parseFloat(numStr);
+  if (!unit) return n;
+  const u = unit.toUpperCase();
+  if (u.startsWith('K')) return Math.round(n * 1024);
+  if (u.startsWith('M')) return Math.round(n * 1024 * 1024);
+  if (u.startsWith('G')) return Math.round(n * 1024 * 1024 * 1024);
+  if (u.startsWith('T')) return Math.round(n * 1024 * 1024 * 1024 * 1024);
+  return Math.round(n);
+}
+
+function parseLogLine(line) {
+  if (!line || !line.trim()) return null;
+  // timestamp and level
+  const m = line.match(/^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\s+([A-Z]+)\s*:\s*(.*)$/);
+  if (!m) return { raw: line };
+  const tsRaw = m[1];
+  const level = m[2];
+  const rest = m[3];
+  const tsIso = tsRaw.replace(/\//g, '-').replace(' ', 'T');
+  const time = new Date(tsIso);
+
+  const out = { time: time.toISOString(), level, raw: line, text: rest };
+
+  // vfs cache cleaned
+  const cleanRe = /vfs cache: cleaned: objects\s*(\d+)[^,]*in use\s*(\d+),\s*to upload\s*(\d+),\s*uploading\s*(\d+),\s*total size\s*([0-9\.]+)\s*([KMGTPE]?i?)/i;
+  const mClean = rest.match(cleanRe);
+  if (mClean) {
+    const objects = parseInt(mClean[1], 10);
+    const inUse = parseInt(mClean[2], 10);
+    const toUpload = parseInt(mClean[3], 10);
+    const uploading = parseInt(mClean[4], 10);
+    const sizeNum = mClean[5];
+    const sizeUnit = mClean[6] || '';
+    const totalSizeBytes = parseSizeToBytes(sizeNum, sizeUnit);
+    out.component = 'vfs cache';
+    out.event = 'cleaned';
+    out.metrics = { objects, inUse, toUpload, uploading, totalSizeBytes };
+    return out;
+  }
+
+  // file-based entries (path: message...)
+  const fileRe = /^([^:]+):\s*(.*)$/s;
+  const mf = rest.match(fileRe);
+  if (mf) {
+    const file = mf[1];
+    const msg = mf[2];
+    out.file = file;
+    out.message = msg;
+    // detect failed copy / upload
+    if (/failed to upload|failed to transfer|Failed to copy/i.test(msg)) {
+      out.event = 'upload-failed';
+      // try to extract detail JSON
+      const jsonRe = /(\{\s*"[\s\S]*\})/;
+      const mj = msg.match(jsonRe);
+      if (mj) {
+        try { out.detail = JSON.parse(mj[1]); } catch (e) { out.detail = mj[1]; }
+      }
+      return out;
+    }
+    // vfs downloader error
+    if (/vfs reader: failed to write to cache file|downloader: error count now/i.test(msg)) {
+      out.event = 'cache-downloader-error';
+      return out;
+    }
+    return out;
+  }
+
+  // fallback
+  return out;
+}
+
+function processNewLogLines(lines) {
+  const newParsed = [];
+  for (const l of lines) {
+    const p = parseLogLine(l);
+    if (!p) continue;
+    parsedLogs.push(p);
+    if (parsedLogs.length > MAX_PARSED_LOGS) parsedLogs.shift();
+    newParsed.push(p);
+    // metrics
+    if (p.metrics && p.metrics.totalSizeBytes != null) {
+      cacheSizeHistoryFromLogs.push({ time: p.time, sizeBytes: p.metrics.totalSizeBytes });
+      if (cacheSizeHistoryFromLogs.length > CACHE_HISTORY_MAX) cacheSizeHistoryFromLogs.shift();
+    }
+  }
+  return newParsed;
+}
+
+function pollLogs() {
+  try {
+    if (!fs.existsSync(LOG_FILE)) return;
+    const text = fs.readFileSync(LOG_FILE, 'utf8');
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    let slice = [];
+    if (lastLogLineCount === 0) {
+      slice = lines.slice(-200);
+    } else if (lines.length > lastLogLineCount) {
+      slice = lines.slice(lastLogLineCount);
+    }
+    lastLogLineCount = lines.length;
+    if (slice.length === 0) return;
+    const parsed = processNewLogLines(slice);
+    // broadcast each parsed
+    for (const p of parsed) broadcast('log', p);
+    if (parsed.length) broadcast('logMetrics', { cacheHistory: cacheSizeHistoryFromLogs.slice(-CACHE_HISTORY_MAX) });
+  } catch (e) {
+    watchdogLog('pollLogs error: ' + e.message);
+  }
+}
+
+// initial poll will be started after WebSocket server initialization
+
+app.get('/api/logs/structured', (req, res) => {
+  try {
+    // return last parsed logs and metrics
+    res.json({ logs: parsedLogs.slice(-500), cacheHistory: cacheSizeHistoryFromLogs.slice(-CACHE_HISTORY_MAX) });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 const AUTH_USER = process.env.AUTH_USER || null;
 const AUTH_PASS = process.env.AUTH_PASS || null;
 
@@ -251,11 +382,22 @@ async function checkAndRecover() {
 setInterval(checkAndRecover, WATCHDOG_INTERVAL_MS);
 
 // WebSocket server for live updates
+// declare wss early so functions can reference it before initialization
+let wss = null;
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+// initialize WebSocket server after HTTP server
+// assign to outer `wss` variable
+// (avoids TDZ / uninitialized access from async polls)
+// wss will be set below
+// create WebSocket server and assign to outer variable
+wss = new WebSocket.Server({ server });
+// start log polling now that WebSocket server is ready
+pollLogs();
+setInterval(pollLogs, LOG_POLL_INTERVAL_MS);
 
 function broadcast(type, payload) {
   const msg = JSON.stringify({ type, payload });
+  if (!wss || !wss.clients) return; // not ready yet
   wss.clients.forEach((c) => {
     if (c.readyState === WebSocket.OPEN) c.send(msg);
   });

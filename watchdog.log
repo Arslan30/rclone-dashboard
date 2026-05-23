@@ -1,1 +1,5 @@
 2026-05-23T15:29:22.559Z Watchdog enabled via API
+2026-05-23T15:50:51.331Z pollLogs error: Cannot access 'wss' before initialization
+2026-05-23T16:05:29.337Z pollLogs error: Cannot access 'wss' before initialization
+2026-05-23T16:17:54.081Z pollLogs error: Cannot access 'wss' before initialization
+2026-05-23T16:18:56.876Z pollLogs error: Cannot access 'wss' before initialization
